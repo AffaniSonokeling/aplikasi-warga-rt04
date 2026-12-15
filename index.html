@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aplikasi Warga RT 04 RW 02</title>
+<style>
+:root{--g:#176b4d;--p:#f4f8f5;--l:#dfe9e2}*{box-sizing:border-box}body{margin:0;font:16px system-ui;background:var(--p);color:#17231c}
+header{background:var(--g);color:white;padding:24px 18px;border-radius:0 0 22px 22px}main{max-width:760px;margin:auto;padding:16px}
+.card,.tile{background:white;border:1px solid var(--l);border-radius:15px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{text-align:left;color:inherit;font:inherit}
+button{background:var(--g);color:white;border:0;border-radius:10px;padding:12px 16px;font-weight:650}
+input,textarea{display:block;width:100%;padding:12px;margin:6px 0 14px;border:1px solid #bdcec2;border-radius:9px;font:inherit}
+label{font-size:13px;font-weight:650}.muted{color:#66746b;font-size:13px}.hidden{display:none!important}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.item{padding:10px 0;border-bottom:1px solid var(--l)}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
+</style></head><body>
+<header><small>KELURAHAN PELUTAN · PEMALANG</small><h1>APLIKASI WARGA</h1>RT 04 / RW 02 · Tahun 2026</header>
+<main>
+<section id="setup" class="card"><h2>Hubungkan Supabase</h2><p class="muted">Gunakan Project URL dan Publishable Key. Jangan gunakan Secret Key.</p>
+<label>Project URL</label><input id="url" placeholder="https://xxxx.supabase.co">
+<label>Publishable Key</label><input id="key" placeholder="sb_publishable_...">
+<button id="connect">Hubungkan</button><p id="setupMsg" class="muted"></p></section>
+<section id="login" class="card hidden"><h2>Login Pengguna</h2><label>Email</label><input id="email" type="email"><label>Password</label><input id="password" type="password"><button id="signin">Masuk</button><p id="loginMsg" class="muted"></p></section>
+<section id="app" class="hidden"><div class="card row"><div><small>Selamat datang</small><h2 id="who">Pengguna</h2><small id="role"></small></div><button id="logout">Keluar</button></div>
+<div class="grid"><button class="tile" data-page="households">👨‍👩‍👧‍👦<b>Data KK</b><small> Kartu keluarga</small></button><button class="tile" data-page="dues">🧾<b>Iuran</b><small> Rp10.000/bulan</small></button><button class="tile" data-page="cash">💰<b>Kas RT</b><small> Masuk dan keluar</small></button><button class="tile" data-page="letters">📄<b>Surat</b><small> Pengajuan warga</small></button></div>
+<div class="card"><div class="row"><h2 id="title">Ringkasan</h2><button id="refresh">Muat ulang</button></div><div id="content" class="muted">Pilih salah satu menu.</div></div></section>
+<p class="muted">Versi awal untuk uji coba. Jangan masukkan NIK atau nomor KK asli sebelum kebijakan keamanan RLS diperiksa.</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+let db=null,prof=null,page="home";const $=x=>document.getElementById(x);
+$("connect").onclick=async()=>{let u=$("url").value.trim(),k=$("key").value.trim();if(!u.startsWith("https://")||!k.startsWith("sb_publishable_")){$("setupMsg").textContent="Periksa URL dan Publishable Key.";return}
+db=supabase.createClient(u,k);$("setup").classList.add("hidden");let {data:{session}}=await db.auth.getSession();if(session)await enter();else $("login").classList.remove("hidden")};
+$("signin").onclick=async()=>{let {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){$("loginMsg").textContent=error.message;return}$("login").classList.add("hidden");await enter()};
+$("logout").onclick=async()=>{await db.auth.signOut();$("app").classList.add("hidden");$("login").classList.remove("hidden")};
+async function enter(){let {data:{user}}=await db.auth.getUser();let r=await db.from("profiles").select("nama,role").eq("id",user.id).maybeSingle();if(r.error){alert(r.error.message);return}prof=r.data;$("who").textContent=prof?.nama||user.email;$("role").textContent="Hak akses: "+(prof?.role||"belum diatur");$("app").classList.remove("hidden");show("home")}
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>show(b.dataset.page));$("refresh").onclick=()=>show(page);
+async function show(p){page=p;let names={home:"Ringkasan",households:"Data Kartu Keluarga",dues:"Iuran Bulanan",cash:"Kas RT",letters:"Surat Warga"};$("title").textContent=names[p];let c=$("content");if(p==="home"){c.textContent="Iuran ditetapkan Rp10.000 per KK per bulan. Pilih menu untuk melihat data.";return}
+let cfg={households:["households","nomor_kk,kepala_keluarga,alamat"],dues:["monthly_dues","bulan,tahun,nominal,status"],cash:["cash_transactions","jenis,kategori,keterangan,nominal,tanggal"],letters:["letter_requests","jenis_surat,keperluan,status,tanggal_pengajuan"]}[p];
+let q=await db.from(cfg[0]).select(cfg[1]).limit(50);if(q.error){c.textContent="Tidak dapat memuat data: "+q.error.message;return}c.innerHTML=q.data.length?"":"<p>Belum ada data.</p>";q.data.forEach(row=>{let d=document.createElement("div");d.className="item";d.textContent=Object.entries(row).map(([k,v])=>k+": "+(v??"-")).join(" · ");c.appendChild(d)})}
+</script></body></html>
